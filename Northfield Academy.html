@@ -1,0 +1,510 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Northfield Academy</title>
+<meta name="claude:search" content="Top-down school exploration game. Walk around a big school with classrooms, a library, cafeteria and gym, talk to teacher and student characters, attend lessons, answer quizzes and level up. Plays with keyboard or an on-screen joystick on phones. Similar to a small RPG or life sim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout: full-screen top-down canvas, HUD pills at the top, touch pad at the bottom, chalkboard dialog sheet. Single committed look (chalkboard green, chalk, school-bus yellow). */
+:root{--ink:#13201a;--board:#1d3a2f;--board2:#15291f;--chalk:#f3efe0;--yellow:#f5b82e;--brick:#b4513a;--sky:#7cc4e8;--mint:#7fd6a0;color-scheme:dark;--disp:'Baloo 2','Trebuchet MS',system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--chalk);font-family:var(--body);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#app{position:relative;width:100%;height:100%;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.card{background:rgba(19,32,26,.86);border:1px solid rgba(243,239,224,.16);border-radius:12px;padding:8px 10px}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#hudL{display:flex;flex-direction:column;gap:6px}
+#clock{font:700 15px var(--disp);line-height:1.25}
+#clock small{display:block;font:600 12px var(--body);opacity:.78}
+.row{display:flex;align-items:center;gap:8px;font:700 12px var(--body);margin:2px 0}
+.row span{min-width:44px}
+.bar{width:120px;height:9px;background:rgba(0,0,0,.5);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .25s}
+#hudR{display:flex;gap:6px;pointer-events:auto}
+.chip{background:rgba(19,32,26,.86);border:1px solid rgba(243,239,224,.28);border-radius:999px;padding:7px 14px;font:700 14px var(--disp)}
+#goals{position:absolute;right:8px;top:54px;width:min(280px,calc(100% - 16px));font-size:13px}
+#goals h3{margin:0 0 6px;font:700 16px var(--disp);color:var(--yellow)}
+#goals li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;list-style:none}
+#goals ul{margin:0;padding:0}
+#goals li.done{opacity:.55;text-decoration:line-through}
+#goals li b{color:var(--mint);white-space:nowrap}
+#mmWrap{position:absolute;right:8px;top:54px;padding:6px}
+#mm{display:block;width:min(264px,calc(100vw - 32px));height:auto;border-radius:6px}
+#toasts{position:absolute;left:50%;top:70px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(420px,calc(100% - 24px))}
+.toast{background:var(--yellow);color:var(--ink);font:700 14px var(--disp);padding:6px 14px;border-radius:999px;box-shadow:0 3px 0 #9a6f0e;animation:tin .25s ease-out;text-align:center}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+#pad{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 20px 20px;pointer-events:none}
+#joy{width:130px;height:130px;border-radius:50%;background:rgba(243,239,224,.12);border:2px solid rgba(243,239,224,.32);position:relative;pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(243,239,224,.6)}
+#btns{display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:auto}
+#btnA{width:86px;height:86px;border-radius:50%;background:var(--yellow);color:var(--ink);font:700 20px var(--disp);border:0;box-shadow:0 5px 0 #9a6f0e;opacity:.5;touch-action:none}
+#btnA.on{opacity:1;animation:pulse 1s infinite}
+#btnRun{width:58px;height:58px;border-radius:50%;background:rgba(19,32,26,.8);border:2px solid rgba(243,239,224,.4);font:700 14px var(--disp);touch-action:none}
+#btnRun.on{background:var(--sky);color:var(--ink)}
+@keyframes pulse{50%{transform:scale(1.08)}}
+@media (pointer:fine){#pad{display:none}}
+#hint{position:absolute;left:10px;bottom:8px;font:700 12px var(--body);opacity:.75;pointer-events:none;display:none}
+@media (pointer:fine){#hint{display:block}}
+#dlg{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(680px,calc(100% - 24px));background:var(--board);border:3px solid #8a5a38;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:20;max-height:calc(100% - 24px);overflow:auto}
+#dn{font:700 20px var(--disp);color:var(--yellow)}
+#dr{font:700 11px var(--body);opacity:.7;margin-left:8px;letter-spacing:.08em;text-transform:uppercase}
+#dt{margin:8px 0 10px;font-size:16px;line-height:1.45}
+#do{display:flex;flex-wrap:wrap;gap:8px}
+#do button{flex:1 1 170px;padding:10px 12px;border-radius:10px;border:2px solid rgba(243,239,224,.35);background:var(--board2);font-weight:800;font-size:15px;text-align:left}
+#do button:active{background:var(--yellow);color:var(--ink)}
+.meter{position:relative;height:24px;border-radius:12px;background:#0f1d17;overflow:hidden;margin:6px 0 10px}
+.meter .zone{position:absolute;left:38%;width:24%;top:0;bottom:0;background:#3f9d66}
+.meter b{position:absolute;top:0;bottom:0;width:7px;background:var(--yellow);border-radius:3px}
+#intro{position:absolute;inset:0;z-index:30;background:radial-gradient(ellipse at 50% 30%,#2a5240,var(--board2));display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;touch-action:auto}
+#intro .box{max-width:460px;text-align:center}
+#intro h1{font:700 clamp(34px,9vw,54px)/1 var(--disp);margin:0;color:var(--yellow);letter-spacing:.01em}
+#intro p{font-size:16px;line-height:1.5;margin:12px 0}
+#intro ul{text-align:left;margin:12px auto;padding:0 0 0 18px;font-size:14px;line-height:1.55;opacity:.92}
+#go{margin-top:8px;background:var(--yellow);color:var(--ink);border:0;border-radius:12px;padding:12px 30px;font:700 22px var(--disp);box-shadow:0 5px 0 #9a6f0e}
+</style>
+<div id="app">
+<canvas id="cv"></canvas>
+<div id="hud">
+ <div id="hudL">
+  <div class="card" id="clock"></div>
+  <div class="card">
+   <div class="row"><span>Level <b id="lv">1</b></span><div class="bar"><i id="xpb" style="background:var(--sky)"></i></div></div>
+   <div class="row"><span>Energy</span><div class="bar"><i id="enb" style="background:var(--mint)"></i></div></div>
+  </div>
+ </div>
+ <div id="hudR"><button class="chip" id="bMap">Map</button><button class="chip" id="bGoals">Goals</button></div>
+</div>
+<div id="goals" class="card" hidden></div>
+<div id="mmWrap" class="card" hidden><canvas id="mm"></canvas></div>
+<div id="toasts"></div>
+<div id="hint">WASD or arrows move · Shift run · E talk · M map · G goals</div>
+<div id="pad">
+ <div id="joy"><div id="knob"></div></div>
+ <div id="btns"><button id="btnRun">Run</button><button id="btnA">Talk</button></div>
+</div>
+<div id="dlg" hidden>
+ <div><span id="dn"></span><span id="dr"></span></div>
+ <div id="dt"></div><div id="dx"></div><div id="do"></div>
+</div>
+<div id="intro"><div class="box">
+ <h1>Northfield Academy</h1>
+ <p>Your first day at a big school. Explore the halls, sit in on lessons, make friends and climb the honor roll.</p>
+ <ul>
+  <li>Walk up to teachers and students and talk to them.</li>
+  <li>Each classroom teaches a subject. Take the quiz to earn XP.</li>
+  <li>Check the Goals list. Eat lunch, read in the library, shoot hoops.</li>
+ </ul>
+ <button id="go">Start the day</button>
+</div></div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+/* ---------- Subjects: [question, correct, wrong, wrong, wrong, explanation] ---------- */
+const SUBJ={
+math:{name:'Math',teacher:'Mr. Sharma',
+ lessons:["Today we practise fractions and percentages. A percent is a fraction out of one hundred, so 25% is the same as one quarter.","Today is geometry. The three angles inside any triangle add up to 180 degrees, and the area of a rectangle is length times width."],
+ chat:["Math is a language. Learn the grammar and everything starts to make sense.","Check an answer by working backwards. It catches most mistakes."],
+ qs:[["What is 12 x 7?","84","74","96","82","Ten sevens make 70 and two sevens make 14, so 84."],
+ ["Solve for x: 3x + 5 = 20","5","15","6","3","Subtract 5 to get 3x = 15, then divide by 3."],
+ ["What is the area of a rectangle 8 units by 6 units?","48","14","28","54","Area is length times width, 8 x 6 = 48."],
+ ["Which number is the next prime after 7?","11","9","10","13","9 and 10 have other factors, so 11 is next."],
+ ["What is 25% of 80?","20","25","15","40","A quarter of 80 is 20."],
+ ["How many degrees do the angles of a triangle add up to?","180","90","360","270","Every flat triangle adds up to 180 degrees."],
+ ["What is the square root of 144?","12","14","11","16","12 x 12 = 144."],
+ ["What is 3/4 + 1/4?","1","4/8","3/16","2","Four quarters make one whole."]]},
+science:{name:'Science',teacher:'Dr. Alvarez',
+ lessons:["Today is life science. Plants make food by photosynthesis, using sunlight, water and carbon dioxide, and they release oxygen.","Today is space and forces. Gravity pulls objects toward each other, and it is why things fall toward Earth."],
+ chat:["Science is just curiosity with a method. Ask why, then test it.","Always wear goggles in the lab. Always."],
+ qs:[["Which gas do plants take in for photosynthesis?","Carbon dioxide","Oxygen","Nitrogen","Helium","Plants absorb carbon dioxide and release oxygen."],
+ ["Which planet is closest to the Sun?","Mercury","Venus","Mars","Earth","Mercury orbits closest to the Sun."],
+ ["What is the chemical formula for water?","H2O","CO2","O2","NaCl","Two hydrogen atoms and one oxygen atom."],
+ ["Which force pulls objects toward the Earth?","Gravity","Magnetism","Friction","Static","Gravity pulls things toward Earth's centre."],
+ ["What is the hardest natural substance?","Diamond","Gold","Iron","Quartz","Diamond tops the hardness scale."],
+ ["Which organ pumps blood around the body?","The heart","The lungs","The liver","The kidney","The heart is a muscular pump."],
+ ["At sea level, water boils at about what temperature?","100 degrees C","50 degrees C","150 degrees C","0 degrees C","Water boils at 100 degrees Celsius at sea level."],
+ ["Which part of a plant absorbs water from the soil?","Roots","Leaves","Petals","Seeds","Roots draw water and minerals from the soil."]]},
+english:{name:'English',teacher:'Ms. Okafor',
+ lessons:["Today we look at parts of speech. Nouns name things, verbs show action, and adjectives describe nouns.","Today is vocabulary and punctuation. Synonyms mean nearly the same thing, antonyms mean the opposite, and a question ends with a question mark."],
+ chat:["Read a little every day. Your own writing improves without you noticing.","A good sentence says one clear thing."],
+ qs:[["Which word is the noun in: The dog barked loudly?","dog","barked","loudly","the","A noun names a person, place or thing."],
+ ["Which word is a synonym of happy?","joyful","gloomy","angry","sleepy","Joyful means nearly the same as happy."],
+ ["What is the opposite of ancient?","modern","old","historic","dusty","Modern is the opposite of ancient."],
+ ["Fill the gap: ___ going to the park after school.","They're","Their","There","Thare","They're means they are."],
+ ["Which punctuation mark ends a question?","?","!",".",",","A question ends with a question mark."],
+ ["What is the plural of child?","children","childs","childes","childrens","Child has an irregular plural."],
+ ["Which word is the adjective in: a tall tree?","tall","a","tree","in","An adjective describes a noun."],
+ ["Who wrote Romeo and Juliet?","William Shakespeare","Charles Dickens","Jane Austen","Mark Twain","Shakespeare wrote it around 1595."]]},
+history:{name:'History',teacher:'Mr. Chen',
+ lessons:["Today is the ancient world. The Egyptians built pyramids as royal tombs, and the Greeks held the first Olympic Games.","Today is inventions and nations. The printing press spread ideas quickly, and India became independent in 1947."],
+ chat:["History is the story of people making choices. Ask what they knew then.","Dates matter less than the reasons behind them."],
+ qs:[["Who was the first president of the United States?","George Washington","Abraham Lincoln","Thomas Jefferson","John Adams","Washington took office in 1789."],
+ ["In which country are the Pyramids of Giza?","Egypt","Greece","Mexico","Iraq","They stand near Cairo."],
+ ["In which year did Columbus first sail across the Atlantic?","1492","1066","1776","1812","Columbus sailed in 1492."],
+ ["The Great Wall was built in which country?","China","Japan","India","Peru","Parts of it date back over two thousand years."],
+ ["The ancient Olympic Games began in which country?","Greece","Italy","Egypt","Turkey","They began in Olympia, Greece."],
+ ["Who is credited with the European printing press?","Johannes Gutenberg","Isaac Newton","Galileo","Thomas Edison","Gutenberg built it around 1440."],
+ ["In which year did India become independent?","1947","1857","1930","1965","India gained independence on 15 August 1947."],
+ ["Who was Cleopatra?","A queen of ancient Egypt","A Roman general","A Greek poet","An Aztec ruler","She was the last active ruler of Ptolemaic Egypt."]]},
+art:{name:'Art',teacher:'Ms. Dubois',
+ lessons:["Today is colour. Red, yellow and blue are the primary colours, and mixing two of them gives a secondary colour like green.","Today is famous painters. Leonardo da Vinci painted the Mona Lisa, and Vincent van Gogh painted The Starry Night."],
+ chat:["Every great painting starts as a messy sketch. Do not fear the mess.","Squint at your work. It shows you the light and dark shapes."],
+ qs:[["Which three colours are the primary colours?","Red, yellow and blue","Red, green and purple","Orange, green and violet","Black, white and grey","They cannot be made by mixing other colours."],
+ ["What colour do you get by mixing blue and yellow?","Green","Orange","Purple","Brown","Blue plus yellow makes green."],
+ ["Who painted the Mona Lisa?","Leonardo da Vinci","Michelangelo","Picasso","Monet","Leonardo painted it in the early 1500s."],
+ ["Who painted The Starry Night?","Vincent van Gogh","Claude Monet","Salvador Dali","Rembrandt","Van Gogh painted it in 1889."],
+ ["What colour do you get by mixing red and white?","Pink","Orange","Grey","Purple","White lightens red into pink."],
+ ["Which colour is opposite red on the colour wheel?","Green","Blue","Yellow","Orange","Red and green are complementary."],
+ ["What is a three-dimensional artwork made by carving or shaping called?","A sculpture","A mural","A sketch","A collage","Sculptures can be walked around."],
+ ["How light or dark a colour is, is called its what?","Value","Texture","Pattern","Line","Value describes light and dark."]]},
+music:{name:'Music',teacher:'Mr. Patel',
+ lessons:["Today is rhythm. A whole note lasts four beats in 4/4 time, and tempo is how fast or slow the beat moves.","Today is the orchestra. Violins belong to the string family, and the piano has eighty-eight keys."],
+ chat:["Keep the beat first. The notes can wait.","Listening is half of playing."],
+ qs:[["How many beats does a whole note last in 4/4 time?","Four","One","Two","Eight","A whole note fills the whole bar."],
+ ["Which instrument has 88 keys?","Piano","Guitar","Flute","Trumpet","A standard piano has 88 keys."],
+ ["What does the dynamic marking forte mean?","Loud","Quiet","Fast","Slow","Forte means play loudly."],
+ ["Who composed the Fifth Symphony with the famous four-note opening?","Beethoven","Mozart","Bach","Vivaldi","Beethoven finished it in 1808."],
+ ["Which family of instruments does the violin belong to?","Strings","Brass","Woodwind","Percussion","Violins are played with a bow on strings."],
+ ["How many lines does a musical staff have?","Five","Four","Six","Three","A staff has five lines and four spaces."],
+ ["What do we call the speed of the music?","Tempo","Pitch","Timbre","Harmony","Tempo is the speed of the beat."],
+ ["What is singing without instruments called?","A cappella","Staccato","Crescendo","Solo","A cappella means in the manner of the chapel."]]}
+};
+const SKEYS=['math','science','english','history','art','music'];
+
+const BOOKS=[["Atlas of Oceans","The Pacific Ocean covers about a third of Earth's surface."],["The Number Story","The idea of zero appeared in more than one ancient culture."],["Birds of the World","Some hummingbirds flap their wings around 50 times every second."],["How Writing Began","One of the oldest writing systems, cuneiform, was pressed into clay tablets."],["Space Explorers","A day on Venus lasts longer than a year on Venus."],["Notes on Music","A piano has 88 keys and roughly 230 strings."],["The Human Body","An adult human has 206 bones."],["Rivers and Cities","Many great cities began beside rivers for water and trade."],["Insect World","An ant can carry many times its own body weight."],["Inventors","Paper was first made in China about two thousand years ago."],["Planet Earth","Earth is about 4.5 billion years old."],["Stories of Light","Light from the Sun takes about eight minutes to reach us."]];
+
+const GEN=["I love how the cafeteria smells on Fridays.","Have you been to the library yet? The top shelves have great stories.","I heard the gym has a new scoreboard.","Go to class when the bell rings. You earn bonus XP for the scheduled lesson.","I get sleepy after lunch. Maybe I should run laps.","My backpack weighs a ton today.","Try sitting near the front. You hear everything.","Dr. Alvarez let us use the microscope yesterday!","The bell rings every hour. Check the clock in the corner.","Low on energy? Grab a tray from the lunch counter.","I am trying to read ten library books this term.","Ms. Dubois says a messy sketch is a good start.","Mr. Patel taught us a rhythm today: ta, ta, ti-ti, ta.","Every class has a quiz, and you can retake them for practice.","Mr. Chen says dates matter less than reasons.","Hoops in the gym is the best part of my week."];
+const STU=[["Aarav","#2f5fa8"],["Mia","#a8324d"],["Liam","#3d8a5a"],["Zara","#8e5ab5"],["Noah","#d98a2b"],["Priya","#c2477e"],["Ethan","#4a7aa0"],["Sofia","#c0504a"],["Kabir","#3a8f8f"],["Lena","#7a9a3a"],["Omar","#b5652f"],["Chloe","#5a6fc2"],["Arjun","#a23f3f"],["Yuki","#d46a8f"],["Leo","#4f8a3a"],["Amara","#9a5a2f"],["Ravi","#2f7fa8"],["Nora","#b04a9a"],["Diego","#6a7a2f"],["Isha","#d4902f"],["Finn","#3f6fb5"],["Maya","#c24a5a"],["Sam","#5a8a6a"],["Tara","#8a5ab0"]];
+const SKIN=['#f1c9a5','#e2a97e','#c98b5e','#a86b44','#7a4a2e','#f6d7bd'];
+const HAIR=['#2b1d14','#4a2e1b','#1a1a1a','#8a5a2b','#c9a24a','#5a2a2a'];
+
+/* ---------- World ---------- */
+const T=32,W=84,H=53;
+const TL={GRASS:0,HALL:1,WALL:2,ROOM:3,CAFE:4,LIB:5,GYM:6,YARD:7,PATH:8,FIELD:9,DOOR:10,LOUNGE:11};
+const tiles=new Uint8Array(W*H), solid=new Uint8Array(W*H);
+const ix=(x,y)=>y*W+x;
+function fillR(x,y,w,h,t){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)tiles[ix(i,j)]=t;}
+const ROOMS=[
+ {id:'math',name:'Math Room',x:3,y:3,w:13,h:12,floor:TL.ROOM,cls:1,doors:[[8,14,2]]},
+ {id:'science',name:'Science Lab',x:16,y:3,w:13,h:12,floor:TL.ROOM,cls:1,doors:[[21,14,2]]},
+ {id:'english',name:'English Room',x:29,y:3,w:13,h:12,floor:TL.ROOM,cls:1,doors:[[34,14,2]]},
+ {id:'history',name:'History Room',x:42,y:3,w:13,h:12,floor:TL.ROOM,cls:1,doors:[[47,14,2]]},
+ {id:'office',name:"Principal's Office",x:55,y:3,w:15,h:12,floor:TL.LOUNGE,doors:[[61,14,2]]},
+ {id:'cafe',name:'Cafeteria',x:3,y:20,w:22,h:15,floor:TL.CAFE,doors:[[13,20,2],[13,34,2]]},
+ {id:'library',name:'Library',x:48,y:20,w:22,h:15,floor:TL.LIB,doors:[[58,20,2],[58,34,2]]},
+ {id:'art',name:'Art Studio',x:3,y:40,w:13,h:10,floor:TL.ROOM,doors:[[8,40,2]]},
+ {id:'music',name:'Music Room',x:16,y:40,w:13,h:10,floor:TL.ROOM,doors:[[21,40,2]]},
+ {id:'gym',name:'Gymnasium',x:29,y:40,w:28,h:10,floor:TL.GYM,doors:[[41,40,3]]},
+ {id:'lounge',name:'Student Lounge',x:57,y:40,w:13,h:10,floor:TL.LOUNGE,doors:[[62,40,2]]}
+];
+const RM={};ROOMS.forEach(r=>RM[r.id]=r);
+(function build(){
+ tiles.fill(TL.GRASS);
+ fillR(3,3,67,47,TL.WALL); fillR(4,4,65,45,TL.HALL);
+ fillR(25,20,23,15,TL.YARD);
+ ROOMS.forEach(r=>{fillR(r.x,r.y,r.w,r.h,TL.WALL);fillR(r.x+1,r.y+1,r.w-2,r.h-2,r.floor);r.doors.forEach(d=>fillR(d[0],d[1],d[2],1,TL.DOOR));});
+ [[3,16],[3,36],[69,16],[69,36]].forEach(g=>fillR(g[0],g[1],1,3,TL.HALL));
+ fillR(0,16,3,3,TL.PATH);fillR(0,36,3,3,TL.PATH);fillR(70,16,2,3,TL.PATH);fillR(70,36,2,3,TL.PATH);
+ fillR(72,13,11,28,TL.FIELD);
+ fillR(69,16,3,3,TL.PATH);fillR(69,36,3,3,TL.PATH);
+ for(let i=0;i<W*H;i++)solid[i]=tiles[i]===TL.WALL?1:0;
+})();
+
+/* ---------- Props ---------- */
+const props=[];
+function P(kind,x,y,w=1,h=1,o={}){const p=Object.assign({kind,x,y,w,h,solid:o.solid!==false},o);props.push(p);
+ if(p.solid)for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)solid[ix(i,j)]=1;return p;}
+const seats={};ROOMS.forEach(r=>seats[r.id]=[]);
+const spots={hall:[],yard:[],field:[],gym:[]};
+const staff=[];
+// classrooms
+['math','science','english','history'].forEach(id=>{const r=RM[id];
+ P('tdesk',r.x+5,r.y+2,3,1);
+ [2,4,8,10].forEach(c=>[5,7,9].forEach(rr=>{P('desk',r.x+c,r.y+rr);seats[id].push({x:r.x+c,y:r.y+rr+1,dir:1});}));
+ staff.push({role:'teacher',subj:id,x:r.x+6.5,y:r.y+3.7,dir:0});
+});
+// office
+P('tdesk',60,6,4,1);P('shelf',56,4,3,1,{solid:true});P('plant',66,4);P('plant',57,12);P('sofa',65,9,3,1);
+staff.push({role:'principal',name:'Principal Nair',x:62,y:7.5,dir:0,look:'suit'});
+// cafeteria
+[[5,23],[5,26],[5,29],[16,23],[16,26],[16,29]].forEach(t=>{P('table',t[0],t[1],4,1);
+ for(let i=0;i<4;i++){seats.cafe.push({x:t[0]+i,y:t[1]-1,dir:0});seats.cafe.push({x:t[0]+i,y:t[1]+1,dir:1});}});
+P('counter',22,23,2,7);
+staff.push({role:'lunch',name:'Lunch Lady Rosa',x:21.4,y:26.5,dir:3,look:'apron'});
+// library
+P('shelf',49,21,9,1,{act:'books'});P('shelf',62,21,7,1,{act:'books'});
+[[50,24],[50,27],[62,24],[62,27]].forEach(s=>P('shelf',s[0],s[1],6,1,{act:'books'}));
+P('tdesk',60,22,2,1);
+[[51,30],[63,30]].forEach(t=>{P('table',t[0],t[1],3,1);for(let i=0;i<3;i++){seats.library.push({x:t[0]+i,y:t[1]-1,dir:0});seats.library.push({x:t[0]+i,y:t[1]+1,dir:1});}});
+staff.push({role:'librarian',name:'Librarian Mrs. Bell',x:61,y:23.5,dir:0,look:'glasses'});
+// gym
+P('hoop',30,44,1,1,{act:'hoops'});P('hoop',55,44,1,1,{act:'hoops',flip:1});
+P('court',32,42,22,6,{solid:false});P('bleach',33,48,18,1);
+staff.push({role:'coach',name:'Coach Reyes',x:42.5,y:46.5,dir:0,look:'cap'});
+for(let y=42;y<=47;y++)for(let x=33;x<=52;x++)spots.gym.push([x,y]);
+// art
+[[6,43],[9,43],[12,43],[6,46],[9,46],[12,46]].forEach(e=>{P('easel',e[0],e[1]);seats.art.push({x:e[0],y:e[1]+1,dir:1});});
+staff.push({role:'teacher',subj:'art',x:12.5,y:41.8,dir:0});
+P('plant',4,41);
+// music
+P('piano',24,42,2,1);
+[18,19,24,25].forEach(x=>[45,47].forEach(y=>{P('chair',x,y,1,1,{solid:false});seats.music.push({x,y,dir:1});}));
+staff.push({role:'teacher',subj:'music',x:24.5,y:43.7,dir:0});
+// lounge
+P('locker',58,41,3,1);P('locker',65,41,4,1);P('sofa',59,45,4,1,{act:'rest'});P('rug',58,43,6,1,{solid:false});P('plant',68,47);P('plant',58,47);
+// halls
+P('bench',30,18,3,1);P('bench',52,18,3,1);P('bench',30,36,3,1);P('bench',52,36,3,1);
+P('notice',45,15,2,1,{act:'notice'});P('plant',4,15);P('plant',68,15);P('plant',4,39);P('plant',68,39);
+P('notice',20,38,2,1,{act:'notice'});
+// courtyard
+P('fountain',34,26,3,3,{act:'drink'});
+[[26,21],[46,21],[26,33],[46,33]].forEach(t=>P('tree',t[0],t[1]));
+[[30,23],[38,23],[30,31],[38,31]].forEach(b=>P('bench',b[0],b[1],3,1));
+// outside
+P('fieldlines',72,15,10,24,{solid:false});
+P('goal',72,24,1,5);P('goal',82,24,1,5);
+P('sign',1,14,2,1,{act:'sign'});
+(function trees(){let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const out=(x<3||x>69||y<3||y>49);if(!out)continue;
+  const t=tiles[ix(x,y)];if(t!==TL.GRASS||solid[ix(x,y)])continue;
+  if(x>=72&&x<=82&&y>=13&&y<=40)continue;
+  if((x<=2&&y>=14&&y<=20)||(x<=2&&y>=34&&y<=40)||(x>=70&&y>=14&&y<=20)||(x>=70&&y>=34&&y<=40))continue;
+  if(R()<0.17)P('tree',x,y);}
+})();
+for(let y=4;y<49;y++)for(let x=4;x<69;x++){const t=tiles[ix(x,y)],i=ix(x,y);if(solid[i])continue;
+ if(t===TL.HALL&&(y<=19||y>=35)&&(x%2===0&&y%2===0))spots.hall.push([x,y]);
+ if(t===TL.YARD)spots.yard.push([x,y]);}
+for(let y=14;y<=39;y+=2)for(let x=71;x<=82;x+=2)if(!solid[ix(x,y)]&&tiles[ix(x,y)]===TL.FIELD)spots.field.push([x,y]);
+const propsAct=props.filter(p=>p.act);
+const NOTES=["Bell schedule: lessons run 8 AM to 3 PM, with lunch at noon.","Library tip: new books arrive every Monday.","Basketball tryouts are open in the gym all day.","Art Studio: bring your own apron.","Lost and found is in the Student Lounge.","Honor roll goes to students who finish every daily goal.","The courtyard fountain is open all day. Stay hydrated.","Music Room: choir practice during period seven."];
+const BELL=[[8,'math'],[9,'science'],[10,'english'],[11,'history'],[12,'lunch'],[13,'art'],[14,'music']];
+function periodAt(min){const h=Math.floor(min/60);if(min>=15*60)return min>=15*60+30?'end':'free';const e=BELL.find(b=>b[0]===h);return e?e[1]:'math';}
+function areaAt(px,py){const tx=Math.floor(px),ty=Math.floor(py);
+ for(const r of ROOMS)if(tx>r.x&&tx<r.x+r.w-1&&ty>r.y&&ty<r.y+r.h-1)return r.name;
+ if(tx>=25&&tx<=47&&ty>=20&&ty<=34)return 'Courtyard';
+ if(tx>=3&&tx<=69&&ty>=3&&ty<=49)return 'Main Hall';
+ if(tx>=72&&tx<=82&&ty>=13&&ty<=40)return 'Sports Field';
+ return 'Schoolyard';}
+/* BFS pathfinding on tile grid */
+function bfs(sx,sy,tx,ty){if(sx===tx&&sy===ty)return[];const prev=new Int32Array(W*H).fill(-1),q=[ix(sx,sy)];prev[q[0]]=q[0];const goal=ix(tx,ty);
+ for(let h=0;h<q.length;h++){const c=q[h];if(c===goal)break;const cx=c%W,cy=(c/W)|0;
+  for(const d of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+d[0],ny=cy+d[1];if(nx<0||ny<0||nx>=W||ny>=H)continue;const n=ix(nx,ny);if(prev[n]>=0||solid[n])continue;prev[n]=c;q.push(n);}}
+ if(prev[goal]<0)return null;const path=[];let c=goal;while(c!==ix(sx,sy)){path.push([c%W,(c/W)|0]);c=prev[c];}return path.reverse();}
+
+/* ---------- State ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');
+let cw=0,ch=0,dpr=1,zoom=1;
+const me={x:1.5,y:17.5,dir:0,walk:0};
+const G={lv:1,xp:0,day:1,en:100,tmin:480,started:false,over:false};
+const g0=()=>({lessons:0,quizzes:0,lunch:0,books:0,hoops:0,met:0});
+let g=g0(),metSet=new Set(),curP='math';
+const GOALS=[['lessons','Attend 3 lessons',3],['quizzes','Pass 2 quizzes',2],['lunch','Eat lunch',1],['books','Read 2 library books',2],['hoops','Shoot hoops',1],['met','Meet 5 students',5]];
+const need=l=>50+(l-1)*30;
+try{const s=JSON.parse(localStorage.getItem('nfa')||'null');if(s){G.lv=s.lv||1;G.xp=s.xp||0;G.day=s.day||1;}}catch(e){}
+const save=()=>{try{localStorage.setItem('nfa',JSON.stringify({lv:G.lv,xp:G.xp,day:G.day}));}catch(e){}};
+let AC=null;
+function beep(f,d=.12,t='sine',v=.07){if(!AC)return;try{const o=AC.createOscillator(),a=AC.createGain();o.type=t;o.frequency.value=f;a.gain.value=v;o.connect(a);a.connect(AC.destination);o.start();a.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d);}catch(e){}}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('toasts').appendChild(d);setTimeout(()=>d.remove(),2800);}
+function addXp(n){G.xp+=n;while(G.xp>=need(G.lv)){G.xp-=need(G.lv);G.lv++;G.en=100;toast('Level '+G.lv+'! Energy restored');beep(660,.25);}save();}
+function prog(k,n=1){const o=GOALS.find(a=>a[0]===k);if(g[k]>=o[2])return;g[k]=Math.min(o[2],g[k]+n);
+ if(g[k]>=o[2]){toast('Goal done: '+o[1]+' (+20 XP)');addXp(20);beep(880,.2);if(GOALS.every(a=>g[a[0]]>=a[2])){toast('Honor Roll! +50 XP');addXp(50);}}}
+const energy=n=>{G.en=Math.max(0,Math.min(100,G.en+n));};
+
+/* ---------- NPCs ---------- */
+const npcs=[],students=[];
+const mk=(o)=>Object.assign({dir:0,walk:0,sit:false,path:null,seat:null,wait:0,skin:pick(SKIN),hair:pick(HAIR),shirt:'#556',pants:'#2b3a5a'},o);
+staff.forEach((s,i)=>{const sub=SUBJ[s.subj];npcs.push(mk(Object.assign({},s,{name:sub?sub.teacher:s.name,shirt:['#3a6a8a','#7a4a7a','#8a6a2a','#4a7a5a','#a04a4a','#5a5a8a'][i%6],pants:'#3a3a44',look:s.look||(i%2?'tie':'glasses')})));});
+STU.forEach((s,i)=>{const n=mk({name:s[0],shirt:s[1],student:true,id:i});const sp=pick(spots.hall);n.x=sp[0]+.5;n.y=sp[1]+.5;n.wait=rnd(0,3);npcs.push(n);students.push(n);});
+function replan(){const room=SKEYS.includes(curP)?curP:curP==='lunch'?'cafe':null,taken=new Set();
+ students.forEach(s=>{s.path=null;s.seat=null;s.sit=false;
+  if(room&&Math.random()<.92){const free=seats[room].filter(q=>!taken.has(q));if(free.length){const q=pick(free);taken.add(q);const pa=bfs(Math.floor(s.x),Math.floor(s.y),q.x,q.y);if(pa){s.path=pa;s.seat=q;return;}}}
+  s.wait=rnd(0,2);});}
+function updN(s,dt){
+ if(s.path&&s.path.length){const n=s.path[0],tx=n[0]+.5,ty=n[1]+.5,dx=tx-s.x,dy=ty-s.y,d=Math.hypot(dx,dy),sp=2.9*dt;
+  if(d<=sp){s.x=tx;s.y=ty;s.path.shift();}else{s.x+=dx/d*sp;s.y+=dy/d*sp;}
+  if(d>.001)s.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?2:3):(dy<0?1:0);s.walk+=dt*11;}
+ else if(s.seat){if(!s.sit){s.sit=true;s.dir=s.seat.dir;}}
+ else{s.wait-=dt;if(s.wait<=0){s.wait=rnd(2,6);const list=curP==='free'?pick([spots.yard,spots.field,spots.gym]):(Math.random()<.55?spots.hall:spots.yard);const t=pick(list),pa=bfs(Math.floor(s.x),Math.floor(s.y),t[0],t[1]);if(pa)s.path=pa;}}}
+
+/* ---------- Time ---------- */
+const fmt=m=>{const h=Math.floor(m/60),mm=Math.floor(m%60);return((h+11)%12+1)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM');};
+const PN={lunch:'Lunch',free:'Free time',end:'School is over'};
+function setTime(nm){const old=G.tmin;G.tmin=nm;const p=periodAt(G.tmin);
+ if(Math.floor(old/60)!==Math.floor(nm/60)||p!==curP){if(p!==curP){curP=p;beep(520,.3,'triangle');beep(780,.3,'triangle');toast('Bell! '+(SUBJ[p]?SUBJ[p].name+' class starts':(PN[p]||p)));replan();}}
+ if(nm>=930&&!G.over)endDay();}
+const skip=n=>setTime(G.tmin+n);
+function endDay(){G.over=true;show('Final bell','Principal Nair','The school day is over. Today you reached level '+G.lv+' and did '+g.lessons+' lessons, '+g.quizzes+' quizzes and met '+g.met+' students.'+(GOALS.every(a=>g[a[0]]>=a[2])?' You made the Honor Roll!':''),[{t:'Start next day',f:()=>{G.day++;G.tmin=480;G.en=100;g=g0();metSet=new Set();curP='math';G.over=false;me.x=1.5;me.y=17.5;replan();save();toast('Day '+G.day+': Math starts at 8:00');close();}}],true);}
+
+/* ---------- Dialog ---------- */
+let dopen=false,dopts=[],closable=true,hp=null;
+function show(name,role,text,opts,noEsc){dopen=true;closable=!noEsc;dopts=opts;$('dn').textContent=name;$('dr').textContent=role||'';$('dt').textContent=text;$('dx').innerHTML='';
+ const box=$('do');box.innerHTML='';opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=(opts.length>1?(i+1)+'. ':'')+o.t;b.onclick=()=>{beep(440,.05);o.f&&o.f();};box.appendChild(b);});
+ $('dlg').hidden=false;stick(0,0);}
+function close(){dopen=false;hp=null;$('dlg').hidden=true;}
+const L={t:'Leave',f:close};
+function teacher(n){const s=SUBJ[n.subj];show(n.name,s.name+' teacher',pick(['Welcome to '+s.name+'. Ready to learn?','Good to see you. What would you like to do?']),[
+ {t:'Attend lesson',f:()=>lesson(n.subj)},{t:'Take a quiz',f:()=>quiz(n.subj)},{t:'Chat',f:()=>show(n.name,s.name+' teacher',pick(s.chat),[{t:'Back',f:()=>teacher(n)},L])},L]);}
+function lesson(k){const s=SUBJ[k];if(G.en<8){show(s.teacher,s.name,'You look worn out. Rest in the lounge or grab lunch first.',[L]);return;}
+ const bonus=curP===k;show(s.name+' lesson',s.teacher,pick(s.lessons)+(bonus?' (Scheduled class: bonus XP)':''),[{t:'Finish class',f:()=>{skip(15);energy(-8);addXp(15+(bonus?10:0));prog('lessons');toast('+'+(15+(bonus?10:0))+' XP');
+ show(s.teacher,s.name,'Nice work today. Want to try the quiz?',[{t:'Take the quiz',f:()=>quiz(k)},L]);}}]);}
+function quiz(k){const s=SUBJ[k];const qs=shuffle(s.qs.slice()).slice(0,3);let i=0,ok=0;
+ const ask=()=>{if(i>=3){const pass=ok>=2;addXp(ok*10+(ok===3?10:0));if(pass)prog('quizzes');skip(5);energy(-4);
+  show('Quiz result',s.name,'You got '+ok+' of 3 right. '+(pass?'You passed!':'Keep studying and try again.')+' +'+(ok*10+(ok===3?10:0))+' XP',[{t:'Try another',f:()=>quiz(k)},L]);return;}
+  const q=qs[i],ans=shuffle([q[1],q[2],q[3],q[4]]);show('Question '+(i+1)+' of 3',s.name,q[0],ans.map(a=>({t:a,f:()=>{const r=a===q[1];if(r){ok++;beep(880,.15);}else beep(180,.25,'sawtooth');
+   show(r?'Correct!':'Not quite',s.name,(r?'':'The answer is '+q[1]+'. ')+q[5],[{t:i<2?'Next question':'See result',f:()=>{i++;ask();}}],true);}})),true);};
+ ask();}
+function hoops(){hp={shots:0,made:0,pos:0,dir:1,sp:1.5};drawHoops('Shoot when the marker is in the green zone.');}
+function drawHoops(msg){show('Hoops','Gym',msg+' Shots left: '+(5-hp.shots)+'. Made: '+hp.made,[{t:'Shoot!',f:shoot},{t:'Stop',f:close}],true);$('dx').innerHTML='<div class="meter"><div class="zone"></div><b id="mk"></b></div>';}
+function shoot(){const hit=Math.abs(hp.pos-.5)<.12;hp.shots++;if(hit){hp.made++;beep(900,.12);}else beep(200,.15,'square');hp.sp+=.25;
+ if(hp.shots>=5){const m=hp.made;hp=null;prog('hoops');energy(-10);skip(10);addXp(m*6);show('Final score','Gym',m+' of 5 shots made. +'+m*6+' XP',[L]);}else drawHoops(hit?'Swish!':'Missed.');}
+function useProp(p){
+ if(p.act==='books'){if(G.en<3){toast('Too tired to read');return;}const b=pick(BOOKS);energy(-2);skip(10);addXp(4);prog('books');show(b[0],'Library book',b[1]+' (+4 XP)',[{t:'Read another',f:()=>useProp(p)},L]);}
+ else if(p.act==='hoops')hoops();
+ else if(p.act==='rest')show('Student Lounge','Sofa','Take a 20 minute break and recover some energy?',[{t:'Rest',f:()=>{skip(20);energy(30);close();toast('Rested. Energy up');}},L]);
+ else if(p.act==='notice')show('Notice board','',pick(NOTES),[L]);
+ else if(p.act==='drink'){energy(6);toast('Fresh water. Energy up');beep(600,.1);}
+ else if(p.act==='sign')show('Northfield Academy','Sign','Welcome! Founded 1952. Be curious, be kind, be on time.',[L]);}
+function talk(n){
+ if(n.role==='teacher')return teacher(n);
+ if(n.student){if(!metSet.has(n.id)){metSet.add(n.id);addXp(3);prog('met');toast('New friend: '+n.name);}show(n.name,'Student',pick(GEN),[L]);return;}
+ if(n.role==='lunch'){const ate=g.lunch>0;show(n.name,'Cafeteria',ate?'You already had lunch today. How about a snack?':'Lunch is on! Rice, vegetables and fruit.',[{t:ate?'Snack (+10 energy)':'Eat lunch (+50 energy)',f:()=>{if(ate)energy(10);else{energy(50);addXp(8);prog('lunch');}skip(15);close();toast('Yum! Energy up');}},L]);}
+ else if(n.role==='coach')show(n.name,'PE coach','Five shots, one chance each. Beat yourself!',[{t:'Shoot hoops',f:hoops},L]);
+ else if(n.role==='librarian')show(n.name,'Librarian','Shhh. Pick any book from the shelves, they are free to read.',[L]);
+ else{const left=GOALS.filter(a=>g[a[0]]<a[2]).map(a=>a[1]);show(n.name,'Principal',left.length?'Today you still need to: '+left.join(', ')+'.':'You finished every goal today. Honor Roll!',[L]);}}
+
+/* ---------- Input ---------- */
+const keys={};let jx=0,jy=0,runT=false,tgt=null;
+function stick(x,y){jx=x;jy=y;$('knob').style.transform='translate('+x*46+'px,'+y*46+'px)';}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;
+ if(!G.started)return;
+ if(dopen){const n=parseInt(k);if(n>=1&&n<=dopts.length&&dopts.length>1)dopts[n-1].f&&dopts[n-1].f();else if(k==='e'||k==='enter'||k===' '){if(dopts.length===1||k==='e')dopts[0].f&&dopts[0].f();}else if(k==='escape'&&closable)close();e.preventDefault();return;}
+ if(k==='e'||k===' '||k==='enter')act();if(k==='m')panel('mm');if(k==='g')panel('goals');if(k.startsWith('arrow')||k===' ')e.preventDefault();});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+const joy=$('joy');let jid=null;
+function jmove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/46,dy=(e.clientY-cy)/46;const d=Math.hypot(dx,dy);if(d>1){dx/=d;dy/=d;}stick(dx,dy);}
+joy.addEventListener('pointerdown',e=>{jid=e.pointerId;joy.setPointerCapture(jid);jmove(e);e.preventDefault();});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmove(e);});
+['pointerup','pointercancel'].forEach(t=>joy.addEventListener(t,e=>{if(e.pointerId===jid){jid=null;stick(0,0);}}));
+$('btnA').addEventListener('pointerdown',e=>{e.preventDefault();act();});
+$('btnRun').addEventListener('pointerdown',e=>{e.preventDefault();runT=!runT;$('btnRun').classList.toggle('on',runT);});
+function panel(w){const a=$('mmWrap'),b=$('goals');if(w==='mm'){a.hidden=!a.hidden;b.hidden=true;}else{b.hidden=!b.hidden;a.hidden=true;}}
+$('bMap').onclick=()=>panel('mm');$('bGoals').onclick=()=>panel('goals');
+function act(){if(dopen||!G.started||!tgt)return;if(tgt.n)talk(tgt.n);else useProp(tgt.p);}
+function findTgt(){let best=null,bd=9;
+ for(const n of npcs){const d=Math.hypot(n.x-me.x,(n.y-me.y));const lim=n.student?1.5:2.1;if(d<lim&&d<bd){bd=d;best={n,label:'Talk'};}}
+ for(const p of propsAct){const dx=Math.max(p.x-me.x,0,me.x-(p.x+p.w)),dy=Math.max(p.y-me.y,0,me.y-(p.y+p.h)),d=Math.hypot(dx,dy);if(d<1.0&&d<bd){bd=d;best={p,label:'Use'};}}
+ return best;}
+
+/* ---------- Update ---------- */
+const hit=(x,y)=>{const tx=Math.floor(x),ty=Math.floor(y);return tx<0||ty<0||tx>=W||ty>=H||solid[ix(tx,ty)];};
+const free=(x,y)=>!(hit(x-.27,y-.22)||hit(x+.27,y-.22)||hit(x-.27,y+.06)||hit(x+.27,y+.06));
+function update(dt){
+ if(dopen){if(hp){hp.pos+=hp.dir*hp.sp*dt;if(hp.pos>1){hp.pos=1;hp.dir=-1;}if(hp.pos<0){hp.pos=0;hp.dir=1;}const m=$('mk');if(m)m.style.left=(hp.pos*96)+'%';}return;}
+ if(!G.started)return;
+ setTime(G.tmin+dt*2.2);
+ let ix2=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+jx,iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+jy;
+ const m=Math.hypot(ix2,iy);if(m>.12){if(m>1){ix2/=m;iy/=m;}
+  const run=(keys.shift||runT||m>.97)&&G.en>0&&(keys.shift||runT);let sp=(run?7.2:4.6)*(G.en<=0?.55:1);
+  const nx=me.x+ix2*sp*dt,ny=me.y+iy*sp*dt;if(free(nx,me.y))me.x=nx;if(free(me.x,ny))me.y=ny;
+  me.dir=Math.abs(ix2)>Math.abs(iy)?(ix2<0?2:3):(iy<0?1:0);me.walk+=dt*12;if(run)energy(-1.1*dt);}
+ energy(-.12*dt*2.2/2);
+ for(const n of npcs){updN(n,dt);if(!n.sit){const dx=me.x-n.x,dy=me.y-n.y,d=Math.hypot(dx,dy);if(d<.55&&d>.001){const px=me.x+dx/d*(.55-d),py=me.y+dy/d*(.55-d);if(free(px,me.y))me.x=px;if(free(me.x,py))me.y=py;}}}
+ me.x=Math.max(.3,Math.min(W-.3,me.x));me.y=Math.max(.5,Math.min(H-.3,me.y));
+ tgt=findTgt();
+ const a=areaAt(me.x,me.y);if(a!==me.area){me.area=a;toast(a);}}
+function hud(){const sub=G.over?'School is over':(SUBJ[curP]?SUBJ[curP].name+' period':PN[curP]);
+ $('clock').innerHTML='Day '+G.day+' · '+fmt(G.tmin)+'<small>'+sub+' · '+(me.area||'')+'</small>';
+ $('lv').textContent=G.lv;$('xpb').style.width=(G.xp/need(G.lv)*100)+'%';$('enb').style.width=G.en+'%';$('enb').style.background=G.en<25?'#e0604a':'var(--mint)';
+ const b=$('btnA');b.classList.toggle('on',!!tgt);b.textContent=tgt?tgt.label:'Talk';
+ if(!$('goals').hidden)$('goals').innerHTML='<h3>Today\'s goals</h3><ul>'+GOALS.map(a=>'<li class="'+(g[a[0]]>=a[2]?'done':'')+'"><span>'+a[1]+'</span><b>'+g[a[0]]+'/'+a[2]+'</b></li>').join('')+'</ul>';}
+
+/* ---------- Rendering ---------- */
+const TC={0:['#5a9a4a','#54924a'],1:['#d9cdb4','#cfc2a6'],3:['#b98a5a','#b0804f'],4:['#e8e0cf','#c9d6c4'],5:['#6a4a7a','#644574'],6:['#d9a45a','#d19c52'],7:['#78b05e','#70a858'],8:['#c9b58a','#c0ac80'],9:['#4f9a4a','#4a9246'],10:['#8a5a30','#7e5028'],11:['#7a8fb0','#7388aa']};
+function resize(){dpr=Math.min(2,devicePixelRatio||1);cw=innerWidth;ch=innerHeight;cv.width=cw*dpr;cv.height=ch*dpr;zoom=Math.max(.9,Math.min(2,Math.min(cw,ch)/330));}
+addEventListener('resize',resize);resize();
+const R=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+function drawTile(x,y,px,py){const t=tiles[ix(x,y)];
+ if(t===TL.WALL){const below=y+1<H&&tiles[ix(x,y+1)]!==TL.WALL;R('#a56e58',px,py,T,T);R('#94604c',px,py+T-3,T,3);if(below)R('#6e4234',px,py+T-9,T,9);R('#b88470',px,py,T,2);return;}
+ R(TC[t][(x+y)&1],px,py,T,T);
+ if(t===TL.GRASS&&(x*7+y*13)%5===0)R('#4a8a40',px+8,py+10,4,3);
+ if(t===TL.ROOM)R('#a87a4c',px,py+15,T,1);
+ if(t===TL.DOOR)R('#5e3c1c',px+2,py+2,T-4,T-4);}
+function drawProp(p){const px=p.x*T,py=p.y*T,w=p.w*T,h=p.h*T,k=p.kind;
+ if(k==='desk'){R('#c79a63',px+3,py+8,T-6,T-14);R('#9a7040',px+3,py+T-8,T-6,2);}
+ else if(k==='tdesk'){R('#7a4a26',px+2,py+6,w-4,h-10);R('#5e3a1c',px+2,py+h-6,w-4,2);}
+ else if(k==='table'){R('#e0c08a',px+1,py+6,w-2,h-12);R('#b8965a',px+1,py+h-8,w-2,2);}
+ else if(k==='counter'){R('#9aa6a8',px+2,py+2,w-4,h-4);R('#c8d2d4',px+2,py+2,w-4,6);for(let i=0;i<p.h;i++)R('#d9a45a',px+6,py+i*T+14,8,6);}
+ else if(k==='shelf'){R('#6b4a2e',px,py+2,w,h-2);for(let i=0;i<p.w*4;i++)R(['#c25a4a','#4a7ac2','#d9b84a','#4aa06a','#8a5ab0'][(i*3+p.x)%5],px+3+i*8,py+6,6,T-14);R('#4a3220',px,py+T-5,w,3);}
+ else if(k==='hoop'){const fx=p.flip?px:px+T-6;R('#eee',fx,py+4,6,T-8);R('#d4601c',p.flip?px-10:px+T-4,py+T/2-2,14,4);}
+ else if(k==='bleach'){for(let i=0;i<p.w;i++){R(i%2?'#a98a5a':'#b99a68',px+i*T,py+4,T,T-4);}R('#7a5e38',px,py+T-4,w,4);}
+ else if(k==='easel'){R('#8a6a40',px+6,py+6,3,T-8);R('#8a6a40',px+T-9,py+6,3,T-8);R('#fff',px+7,py+4,T-14,16);R('#d4604a',px+11,py+8,6,5);R('#4a7ac2',px+17,py+10,5,4);}
+ else if(k==='piano'){R('#1c1c24',px,py+4,w,h-6);R('#f4f4f0',px+2,py+T-12,w-4,8);for(let i=0;i<p.w*4;i++)R('#1c1c24',px+6+i*8,py+T-12,3,5);}
+ else if(k==='chair'){R('#8a5a30',px+8,py+10,T-16,T-18);}
+ else if(k==='locker'){for(let i=0;i<p.w;i++){R('#5a7a9a',px+i*T+1,py+2,T-2,T-2);R('#46627e',px+i*T+8,py+8,T-16,3);R('#46627e',px+i*T+8,py+13,T-16,3);}}
+ else if(k==='sofa'){R('#b4513a',px+1,py+6,w-2,h-8);R('#8a3a28',px+1,py+6,w-2,6);}
+ else if(k==='rug'){ctx.globalAlpha=.5;R('#c25a5a',px,py,w,h+T);ctx.globalAlpha=1;}
+ else if(k==='bench'){R('#8a5a30',px+2,py+10,w-4,10);R('#5e3c1c',px+4,py+20,4,6);R('#5e3c1c',px+w-8,py+20,4,6);}
+ else if(k==='notice'){R('#8a5a30',px+2,py+4,w-4,T-6);R('#c99a5a',px+5,py+7,w-10,T-12);for(let i=0;i<p.w*2;i++)R(['#fff','#ffe08a','#9ad4f0'][i%3],px+8+i*14,py+10,9,9);}
+ else if(k==='plant'){R('#8a5a30',px+10,py+18,12,10);ctx.fillStyle='#3d8a4a';ctx.beginPath();ctx.arc(px+16,py+14,10,0,7);ctx.fill();}
+ else if(k==='fountain'){ctx.fillStyle='#9aa6a8';ctx.beginPath();ctx.arc(px+w/2,py+h/2,w/2-2,0,7);ctx.fill();ctx.fillStyle='#5aa8d8';ctx.beginPath();ctx.arc(px+w/2,py+h/2,w/2-9,0,7);ctx.fill();ctx.fillStyle='#bfe4f6';ctx.beginPath();ctx.arc(px+w/2,py+h/2,10+Math.sin(performance.now()/300)*2,0,7);ctx.fill();}
+ else if(k==='court'||k==='fieldlines'){ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.strokeRect(px+1,py+1,w-2,h-2);ctx.beginPath();ctx.moveTo(px+w/2,py);ctx.lineTo(px+w/2,py+h);ctx.stroke();ctx.beginPath();ctx.arc(px+w/2,py+h/2,Math.min(w,h)/5,0,7);ctx.stroke();}
+ else if(k==='goal'){R('#f2f2f2',px+8,py,4,h);R('#f2f2f2',px+8,py,16,3);R('#f2f2f2',px+8,py+h-3,16,3);}
+ else if(k==='sign'){R('#5e3c1c',px+4,py+10,w-8,T-12);R('#e8d8a8',px+6,py+12,w-12,T-16);ctx.fillStyle='#3a2a18';ctx.font='700 9px sans-serif';ctx.textAlign='center';ctx.fillText('NORTHFIELD',px+w/2,py+T/2+6);}}
+function drawTree(p){const px=p.x*T+16,py=p.y*T+T;R('#6a4a2a',px-3,py-14,6,14);ctx.fillStyle='#2f7a3a';ctx.beginPath();ctx.arc(px,py-26,17,0,7);ctx.fill();ctx.fillStyle='#3d9048';ctx.beginPath();ctx.arc(px-5,py-31,10,0,7);ctx.fill();}
+function drawChar(c,isMe){const x=c.x*T,y=c.y*T+(c.sit?4:0),d=c.dir,sw=c.sit?0:Math.sin(c.walk)*(c.path||isMe&&c.moving?3:0);
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,y,9,4,0,0,7);ctx.fill();
+ if(!c.sit){R(c.pants,x-5,y-9+(sw>0?-1:0),4,9);R(c.pants,x+1,y-9+(sw<0?-1:0),4,9);R('#222',x-5,y-2+(sw>0?-1:0),4,2);R('#222',x+1,y-2+(sw<0?-1:0),4,2);}
+ const sh=isMe?'#e8644a':c.shirt;
+ R(sh,x-7,y-21,14,13);
+ if(d===1){R(isMe?'#f5b82e':'rgba(0,0,0,.18)',x-5,y-19,10,9);}
+ if(c.look==='suit'||c.look==='tie'){R('#c23a3a',x-1,y-20,2,8);}
+ if(c.look==='apron')R('#f4f4f0',x-5,y-18,10,10);
+ if(isMe&&d!==1)R('#f5b82e',x-7,y-20,2,8);
+ ctx.fillStyle=c.skin;ctx.beginPath();ctx.arc(x,y-27,7,0,7);ctx.fill();
+ ctx.fillStyle=isMe?'#3a2a20':c.hair;ctx.beginPath();if(d===1)ctx.arc(x,y-27,7.2,0,7);else ctx.arc(x,y-28,7.2,Math.PI,0);ctx.fill();
+ if(d===0){R('#222',x-4,y-27,2,2);R('#222',x+2,y-27,2,2);}else if(d===2)R('#222',x-5,y-27,2,2);else if(d===3)R('#222',x+3,y-27,2,2);
+ if(c.look==='glasses'&&d!==1){ctx.strokeStyle='#222';ctx.lineWidth=1;ctx.strokeRect(x-6,y-29,5,4);ctx.strokeRect(x+1,y-29,5,4);}
+ if(c.look==='cap'){R('#2a5aa0',x-7,y-34,14,4);R('#2a5aa0',x-7,y-31,d===2?4:14,2);}}
+function render(){
+ ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);const vw=cw/zoom,vh=ch/zoom;
+ let cx=me.x*T-vw/2,cy=(me.y-.6)*T-vh/2;cx=Math.max(-40,Math.min(W*T-vw+40,cx));cy=Math.max(-40,Math.min(H*T-vh+40,cy));
+ R('#1d3a2f',0,0,vw,vh);ctx.save();ctx.translate(-Math.round(cx),-Math.round(cy));
+ const x0=Math.max(0,Math.floor(cx/T)),x1=Math.min(W-1,Math.floor((cx+vw)/T)),y0=Math.max(0,Math.floor(cy/T)),y1=Math.min(H-1,Math.floor((cy+vh)/T));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTile(x,y,x*T,y*T);
+ ROOMS.forEach(r=>{if(!r.cls)return;const bx=(r.x+3)*T,by=r.y*T;R('#46301c',bx,by+3,7*T,T-6);R('#1f4a38',bx+3,by+6,7*T-6,T-12);ctx.fillStyle='#f3efe0';ctx.font='700 14px sans-serif';ctx.textAlign='center';ctx.fillText(SUBJ[r.id].name.toUpperCase(),bx+3.5*T,by+T/2+5);});
+ ctx.font='700 11px sans-serif';ctx.textAlign='center';
+ ROOMS.forEach(r=>{const d=r.doors[0],top=r.y>30?false:true;if(d[1]>=3&&r.id!=='cafe'&&r.id!=='library'){const sx=(d[0]-1)*T+T*2,sy=(top?d[1]:d[1]+1)*T-(top?0:0);}});
+ for(const p of props)if(p.kind!=='tree'&&p.x+p.w>=x0&&p.x<=x1+1&&p.y+p.h>=y0&&p.y<=y1+1)drawProp(p);
+ const ds=npcs.slice();ds.push(me);me.moving=Math.hypot(jx,jy)>.12||keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright;
+ ds.sort((a,b)=>a.y-b.y);ctx.textAlign='center';
+ for(const c of ds){if(c.x<x0-1||c.x>x1+2||c.y<y0-1||c.y>y1+3)continue;drawChar(c,c===me);
+  const near=Math.hypot(c.x-me.x,c.y-me.y)<3.6;if(near&&c!==me){ctx.font='700 11px sans-serif';const nm=c.name,w=ctx.measureText(nm).width+8;R('rgba(19,32,26,.8)',c.x*T-w/2,c.y*T-50,w,14);ctx.fillStyle=c.student?'#f3efe0':'#f5b82e';ctx.fillText(nm,c.x*T,c.y*T-39);}}
+ for(const p of props)if(p.kind==='tree'&&p.x+1>=x0&&p.x<=x1+1&&p.y+1>=y0&&p.y<=y1+2)drawTree(p);
+ if(tgt&&!dopen){const tx=tgt.n?tgt.n.x*T:(tgt.p.x+tgt.p.w/2)*T,ty=tgt.n?tgt.n.y*T-58:(tgt.p.y)*T-10;const b=Math.sin(performance.now()/180)*3;R('#f5b82e',tx-11,ty-18+b,22,18);ctx.fillStyle='#13201a';ctx.font='700 13px sans-serif';ctx.fillText('E',tx,ty-4+b);}
+ ctx.restore();
+ const tm=G.tmin;const a=tm>840?Math.min(.16,(tm-840)/600):tm<540?.07:0;if(a>0){ctx.fillStyle='rgba(255,150,40,'+a+')';ctx.fillRect(0,0,vw,vh);}}
+/* minimap */
+const mmc=$('mm'),mx=mmc.getContext('2d'),MS=3;mmc.width=W*MS;mmc.height=H*MS;
+const mmBase=document.createElement('canvas');mmBase.width=W*MS;mmBase.height=H*MS;
+(function(){const c=mmBase.getContext('2d'),col={0:'#4a8a40',1:'#d9cdb4',2:'#7a4a3a',3:'#b98a5a',4:'#e0e0cc',5:'#6a4a7a',6:'#d9a45a',7:'#78b05e',8:'#c9b58a',9:'#4f9a4a',10:'#5e3c1c',11:'#7a8fb0'};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){c.fillStyle=col[tiles[ix(x,y)]];c.fillRect(x*MS,y*MS,MS,MS);}
+ c.font='700 9px sans-serif';c.textAlign='center';c.fillStyle='#13201a';
+ const lab={math:'Math',science:'Science',english:'English',history:'History',office:'Office',cafe:'Cafeteria',library:'Library',art:'Art',music:'Music',gym:'Gym',lounge:'Lounge'};
+ ROOMS.forEach(r=>c.fillText(lab[r.id],(r.x+r.w/2)*MS,(r.y+r.h/2)*MS+3));c.fillText('Courtyard',36*MS,27*MS);c.fillText('Field',77*MS,27*MS);})();
+function drawMM(){mx.drawImage(mmBase,0,0);npcs.forEach(n=>{if(n.student)return;mx.fillStyle='#f5b82e';mx.fillRect(n.x*MS-1,n.y*MS-1,3,3);});mx.fillStyle='#e8244a';mx.beginPath();mx.arc(me.x*MS,me.y*MS,4,0,7);mx.fill();mx.strokeStyle='#fff';mx.lineWidth=1.5;mx.stroke();}
+/* loop */
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);render();hud();if(!$('mmWrap').hidden)drawMM();requestAnimationFrame(frame);}
+$('go').onclick=()=>{$('intro').hidden=true;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}G.started=true;curP='math';replan();me.area='';toast(G.lv>1?'Welcome back. Day '+G.day:'Day '+G.day+': Math starts at 8:00');};
+requestAnimationFrame(frame);
+</script>
+
+</body></html>
